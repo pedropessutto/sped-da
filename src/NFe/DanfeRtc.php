@@ -18,7 +18,7 @@ class DanfeRtc extends Danfe
     {
         parent::__construct($xml);
         $this->hCabecalho = 54;
-        $this->hCabecalhoItens = 12;
+        $this->hCabecalhoItens = 8;
         $this->hImposto = empty($this->dom) ? 18 : $this->alturaImpostoRtc();
     }
 
@@ -74,21 +74,21 @@ class DanfeRtc extends Danfe
         $w = $this->larguraUtil(1);
         $y = $this->tituloBloco($x, $y, $w, 'TOTAL DOS PRODUTOS E DA NOTA');
         $y = $this->linhaTotais($x, $y, $w, [
-            ['PRODUTOS', $this->textoNumero($this->ICMSTot, 'vProd')],
-            ['FRETE', $this->textoNumero($this->ICMSTot, 'vFrete')],
-            ['SEGURO', $this->textoNumero($this->ICMSTot, 'vSeg')],
-            ['DESCONTO', $this->textoNumero($this->ICMSTot, 'vDesc')],
-            ['OUTRAS DESPESAS', $this->textoNumero($this->ICMSTot, 'vOutro')],
-            ['TOTAL DA NOTA', $this->textoNumero($this->ICMSTot, 'vNF')],
+            ['PRODUTOS', $this->textoNumero($this->ICMSTot, 'vProd'), 'cinza'],
+            ['FRETE', $this->textoNumero($this->ICMSTot, 'vFrete'), $this->destaqueSePositivo($this->ICMSTot, 'vFrete')],
+            ['SEGURO', $this->textoNumero($this->ICMSTot, 'vSeg'), $this->destaqueSePositivo($this->ICMSTot, 'vSeg')],
+            ['DESCONTO', $this->textoNumero($this->ICMSTot, 'vDesc'), $this->destaqueSePositivo($this->ICMSTot, 'vDesc')],
+            ['OUTRAS DESPESAS', $this->textoNumero($this->ICMSTot, 'vOutro'), $this->destaqueSePositivo($this->ICMSTot, 'vOutro')],
+            ['TOTAL DA NOTA', $this->textoNumero($this->ICMSTot, 'vNF'), 'azul'],
         ]);
 
         $y = $this->tituloBloco($x, $y, $w, 'TOTAL DO ICMS / IPI');
         $y = $this->linhaTotais($x, $y, $w, [
             ['BASE DE CÁLC. DO ICMS', $this->textoNumero($this->ICMSTot, 'vBC')],
             ['VALOR DO ICMS', $this->textoNumero($this->ICMSTot, 'vICMS')],
-            ['BASE DE CÁLC. ICMS ST', $this->textoNumero($this->ICMSTot, 'vBCST')],
-            ['VALOR DO ICMS ST', $this->textoNumero($this->ICMSTot, 'vST')],
-            ['VALOR TOTAL IPI', $this->textoNumero($this->ICMSTot, 'vIPI')],
+            ['BASE DE CÁLC. ICMS ST', $this->textoNumero($this->ICMSTot, 'vBCST'), $this->destaqueSePositivo($this->ICMSTot, 'vBCST')],
+            ['VALOR DO ICMS ST', $this->textoNumero($this->ICMSTot, 'vST'), $this->destaqueSePositivo($this->ICMSTot, 'vST')],
+            ['VALOR TOTAL IPI', $this->textoNumero($this->ICMSTot, 'vIPI'), $this->destaqueSePositivo($this->ICMSTot, 'vIPI')],
         ]);
         $opcionais = $this->camposIcmsOpcionais();
         foreach (array_chunk($opcionais, 4) as $linha) {
@@ -99,6 +99,11 @@ class DanfeRtc extends Danfe
         $isTot = $this->dom->getElementsByTagName('ISTot')->item(0);
         $y = $this->tituloBloco($x, $y, $w, 'TOTAL DO IBS / CBS / IS');
         $y = $this->linhaTotais($x, $y, $w, [
+            // Habilitar quando reforma tributária estiver em vigor
+            // ['VALOR DA CBS', $this->textoNumero($ibs, 'vCBS'), $this->destaqueSePositivo($ibs, 'vCBS')],
+            // ['VALOR DO IBS UF', $this->textoNumero($ibs, 'vIBSUF'), $this->destaqueSePositivo($ibs, 'vIBSUF')],
+            // ['VALOR DO IBS MUNICÍPIO', $this->textoNumero($ibs, 'vIBSMun'), $this->destaqueSePositivo($ibs, 'vIBSMun')],
+            // ['VALOR DO IMPOSTO SELETIVO', $this->textoNumero($isTot, 'vIS'), $this->destaqueSePositivo($isTot, 'vIS')],
             ['VALOR DA CBS', $this->textoNumero($ibs, 'vCBS')],
             ['VALOR DO IBS UF', $this->textoNumero($ibs, 'vIBSUF')],
             ['VALOR DO IBS MUNICÍPIO', $this->textoNumero($ibs, 'vIBSMun')],
@@ -186,7 +191,7 @@ class DanfeRtc extends Danfe
         $hmax += 1;
         $this->pdf->textBox($x, $y, $w, $hmax);
         $this->cabecalhoItens($x, $y, $w);
-        $y += 8;
+        $y += 5;
 
         $totItens = $this->det->length;
         $i = 0;
@@ -332,7 +337,7 @@ class DanfeRtc extends Danfe
      * @param float $x
      * @param float $y
      * @param float $w
-     * @param array<int, array{0: string, 1: string}> $campos
+     * @param array<int, array{0: string, 1: string, 2?: string}> $campos
      * @return float
      */
     protected function linhaTotais($x, $y, $w, array $campos)
@@ -342,7 +347,8 @@ class DanfeRtc extends Danfe
         $h = 7;
         $cursor = $x;
         foreach ($campos as $campo) {
-            $this->caixa($cursor, $y, $largura, $h, $campo[0], $campo[1], 10);
+            $fundo = isset($campo[2]) ? $campo[2] : '';
+            $this->caixa($cursor, $y, $largura, $h, $campo[0], $campo[1], 10, 'R', $fundo);
             $cursor += $largura;
         }
 
@@ -358,15 +364,64 @@ class DanfeRtc extends Danfe
      * @param string $valor
      * @param int $tamanhoValor
      * @param string $alinhamento L, C ou R, como no textBox
+     * @param string $fundo cinza, azul ou vazio
      * @return void
      */
-    protected function caixa($x, $y, $w, $h, $titulo, $valor, $tamanhoValor, $alinhamento = 'R')
+    protected function caixa($x, $y, $w, $h, $titulo, $valor, $tamanhoValor, $alinhamento = 'R', $fundo = '')
     {
-        // Mesmo desenho dos quadros herdados da Danfe.
         $fontTitulo = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
         $fontValor = ['font' => $this->fontePadrao, 'size' => $tamanhoValor, 'style' => 'B'];
-        $this->pdf->textBox($x, $y, $w, $h, $titulo, $fontTitulo, 'T', 'L', 1, '');
+        $comFundo = $this->aplicarFundoCampo($fundo);
+        $this->pdf->textBox($x, $y, $w, $h, $titulo, $fontTitulo, 'T', 'L', 1, '', true, 0, 0, $comFundo);
+        if ($comFundo) {
+            $this->pdf->setFillColor(255, 255, 255);
+        }
         $this->pdf->textBox($x, $y, $w, $h, $valor, $fontValor, 'B', $alinhamento, 0, '');
+    }
+
+    /**
+     * Cinza só quando o valor da tag for &gt; 0.
+     *
+     * @param \DOMNode|null $node
+     * @param string $tag
+     * @return string
+     */
+    protected function destaqueSePositivo($node, $tag)
+    {
+        if (empty($node)) {
+            return '';
+        }
+        $campo = $this->primeiroFilho($node, $tag) ?: $node->getElementsByTagName($tag)->item(0);
+        if (empty($campo) || (float) $campo->nodeValue <= 0) {
+            return '';
+        }
+
+        return 'cinza';
+    }
+
+    protected function destaqueDataEmissao()
+    {
+        return 'azul';
+    }
+
+    protected function destaqueDataSaida()
+    {
+        return 'cinza';
+    }
+
+    protected function destaqueHoraSaida()
+    {
+        return 'cinza';
+    }
+
+    protected function destaquePagamento()
+    {
+        return 'cinza';
+    }
+
+    protected function destaqueDuplicata()
+    {
+        return 'cinza';
     }
 
     /**
@@ -378,12 +433,12 @@ class DanfeRtc extends Danfe
     protected function cabecalhoItens($x, $y, $w)
     {
         $cols = $this->colunasItem($w);
-        $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => 'B'];
-        $h = 8;
+        $aFont = ['font' => $this->fontePadrao, 'size' => 5, 'style' => 'B'];
+        $h = 5;
         $labels = [
             "DESCRIÇÃO DO PRODUTO / SERVIÇO",
-            "CST / CFOP",
-            "QTD / UN",
+            "CST\nCFOP",
+            "QTD\nUN",
             "VLR UNIT",
             "VLR TOTAL",
             "BASES DE CÁLCULO",
@@ -440,7 +495,8 @@ class DanfeRtc extends Danfe
                 false
             );
         }
-        $this->pdf->textBox($x, $y + $hMiolo - $lh, $cols[0], $lh, $medida['rodape'], $aFont, 'B', 'L', 0, '');
+        $aFontRodape = ['font' => $this->fontePadrao, 'size' => 5, 'style' => ''];
+        $this->pdf->textBox($x, $y + $hMiolo - $lh, $cols[0], $lh, $medida['rodape'], $aFontRodape, 'B', 'L', 0, '');
 
         $xCst = $x + $cols[0];
         foreach ($medida['ident'] as $i => $texto) {
@@ -454,14 +510,14 @@ class DanfeRtc extends Danfe
             $y,
             $cols[2],
             $lh,
-            $this->textoCasas($prod, 'qCom'),
+            $this->textoQuantidade($prod, 'qCom'),
             $aFont,
             'T',
             'C',
             0,
             ''
         );
-        $this->pdf->textBox($xQtd, $y + $lh, $cols[2], $lh, $un === '' ? '' : '[' . $un . ']', $aFont, 'T', 'C', 0, '');
+        $this->pdf->textBox($xQtd, $y + $lh, $cols[2], $lh, $un, $aFont, 'T', 'C', 0, '');
 
         $xUnit = $xQtd + $cols[2];
         $this->pdf->textBox(
@@ -472,17 +528,19 @@ class DanfeRtc extends Danfe
             $this->textoCasas($prod, 'vUnCom'),
             $aFont,
             'T',
-            'R',
+            'C',
             0,
             ''
         );
         $xTotal = $xUnit + $cols[3];
-        $this->pdf->textBox($xTotal, $y, $cols[4], $lh, $this->textoNumero($prod, 'vProd'), $aFont, 'T', 'R', 0, '');
+        $this->pdf->textBox($xTotal, $y, $cols[4], $lh, $this->textoNumero($prod, 'vProd'), $aFont, 'T', 'C', 0, '');
 
         $xBase = $xTotal + $cols[4];
         $xAliq = $xBase + $cols[5];
         $xValor = $xAliq + $cols[6];
         $colunas = [[$xBase, $cols[5]], [$xAliq, $cols[6]], [$xValor, $cols[7]]];
+        // Fonte menor nas colunas de tributo para caber rótulo + valor sem cortar.
+        $aFontTrib = ['font' => $this->fontePadrao, 'size' => 5, 'style' => ''];
         foreach (array_values($medida['tributos']) as $c => $linhas) {
             foreach ($linhas as $i => $celulas) {
                 $this->desenhaLinhaTributo(
@@ -491,7 +549,7 @@ class DanfeRtc extends Danfe
                     $colunas[$c][1],
                     $lh,
                     $celulas,
-                    $aFont
+                    $aFontTrib
                 );
             }
         }
@@ -554,8 +612,8 @@ class DanfeRtc extends Danfe
     }
 
     /**
-     * Lote, ANVISA, FCI e veículo novo, com as mesmas flags da Danfe clássica.
-     * ANVISA segue o rastro (descProdInfoLoteTxt). Lote e FCI entram com descProdInfoComplemento.
+     * Lote (rastro) sempre entra na descrição. ANVISA segue descProdInfoLoteTxt;
+     * FCI entra com descProdInfoComplemento. Veículo novo quando houver veicProd.
      *
      * @param \DOMElement $det
      * @param \DOMElement|null $prod
@@ -568,31 +626,31 @@ class DanfeRtc extends Danfe
         }
         $anvisa = '';
         $loteTxt = '';
+        $med = $prod->getElementsByTagName('med')->item(0);
+        $rastro = $prod->getElementsByTagName('rastro');
+        for ($i = 0; $i < $rastro->length; $i++) {
+            $loteTxt .= "\n";
+            $loteTxt .= $this->getTagValue($rastro->item($i), 'nLote', ' Lote: ');
+            $loteTxt .= ', Quant: ' . number_format(
+                (float) $this->getTagValue($rastro->item($i), 'qLote'),
+                0,
+                ',',
+                '.'
+            );
+            $loteTxt .= ', Fab: ' . $this->getTagDate($rastro->item($i), 'dFab');
+            $loteTxt .= ', Val: ' . $this->getTagDate($rastro->item($i), 'dVal');
+            $loteTxt .= $this->getTagValue($rastro->item($i), 'vPMC', ' PMC: ');
+        }
+        if ($loteTxt !== '') {
+            $loteTxt .= ' ';
+        }
         if ($this->descProdInfoLoteTxt) {
-            $med = $prod->getElementsByTagName('med')->item(0);
-            $rastro = $prod->getElementsByTagName('rastro');
-            for ($i = 0; $i < $rastro->length; $i++) {
-                $loteTxt .= "\n";
-                $loteTxt .= $this->getTagValue($rastro->item($i), 'nLote', ' Lote: ');
-                $loteTxt .= ', Quant: ' . number_format(
-                    (float) $this->getTagValue($rastro->item($i), 'qLote'),
-                    0,
-                    ',',
-                    '.'
-                );
-                $loteTxt .= ', Fab: ' . $this->getTagDate($rastro->item($i), 'dFab');
-                $loteTxt .= ', Val: ' . $this->getTagDate($rastro->item($i), 'dVal');
-                $loteTxt .= $this->getTagValue($rastro->item($i), 'vPMC', ' PMC: ');
-            }
-            if ($loteTxt !== '') {
-                $loteTxt .= ' ';
-            }
             $anvisa = $this->getTagValue($med, 'cProdANVISA', 'ANVISA: ');
         }
-        $extra = $anvisa;
+        $extra = $anvisa . $loteTxt;
         if ($this->descProdInfoComplemento) {
             $nFCI = $this->getTagValue($det, 'nFCI');
-            $extra .= $loteTxt . ($nFCI === '' ? '' : ' FCI:' . $nFCI);
+            $extra .= $nFCI === '' ? '' : ' FCI:' . $nFCI;
         }
         $veiculo = $this->itemVeiculoNovo($prod);
         $extra = trim($extra);
@@ -623,9 +681,10 @@ class DanfeRtc extends Danfe
      */
     protected function colunasItem($w)
     {
+        // CST/CFOP e QTD/UN ficam estreitos (rótulos na vertical); a descrição ganha o espaço.
         // As três colunas de tributo precisam de largura para o par do modelo:
         // rótulo à esquerda, pontilhado e valor à direita, em cada metade.
-        $partes = [0.22, 0.07, 0.07, 0.08, 0.08, 0.13, 0.18];
+        $partes = [0.275, 0.045, 0.045, 0.08, 0.08, 0.13, 0.17];
         $cols = [];
         $usado = 0;
         foreach ($partes as $parte) {
@@ -659,14 +718,15 @@ class DanfeRtc extends Danfe
         $gIbsMun = $this->primeiroFilho($gIbsCbs, 'gIBSMun');
         $gCbs = $this->primeiroFilho($gIbsCbs, 'gCBS');
 
+        // ICMS sempre entra (base, alíquota e valor), mesmo zerado / ausente no XML.
         $bases = [
-            ['ICMS', $this->textoNumero($icms, 'vBC')],
+            ['ICMS', $this->textoNumeroOuZero($icms, 'vBC')],
             ['IBS/CBS', $this->textoNumero($gIbsCbs, 'vBC')],
             ['IS', $this->textoNumero($is, 'vBCIS')],
             ['IPI', $this->textoNumero($ipi, 'vBC')],
         ];
         $aliquotas = [
-            ['ICMS', $this->textoPercentual($icms, 'pICMS')],
+            ['ICMS', $this->textoPercentualOuZero($icms, 'pICMS')],
             ['CBS', $this->textoPercentual($gCbs, 'pCBS')],
             ['IBS UF', $this->textoPercentual($gIbsUf, 'pIBSUF')],
             ['IPI', $this->textoPercentual($ipi, 'pIPI')],
@@ -674,7 +734,7 @@ class DanfeRtc extends Danfe
             ['IS', $this->textoPercentual($is, 'pIS')],
         ];
         $valores = [
-            ['ICMS', $this->textoNumero($icms, 'vICMS')],
+            ['ICMS', $this->textoNumeroOuZero($icms, 'vICMS')],
             ['CBS', $this->textoNumero($gCbs, 'vCBS')],
             ['IBS UF', $this->textoNumero($gIbsUf, 'vIBSUF')],
             ['IPI', $this->textoNumero($ipi, 'vIPI')],
@@ -826,9 +886,9 @@ class DanfeRtc extends Danfe
                 $celulas[] = [$item[0], $item[1]];
             }
         }
-        // Par que não cabe na coluna (ad rem, retenção, valores grandes) vai um por linha: o textBox
-        // encolheria a fonte abaixo de 6 pt. A medida é a do texto na fonte do item, não a contagem de letras.
-        $this->pdf->setFont($this->fontePadrao, '', 6);
+        // Par que não cabe na coluna (ad rem, retenção, valores grandes) vai um por linha.
+        // Medida na mesma fonte 5 pt usada ao desenhar os tributos.
+        $this->pdf->setFont($this->fontePadrao, '', 5);
         $linhas = [];
         for ($i = 0; $i < count($celulas); $i++) {
             $par = '';
@@ -850,6 +910,8 @@ class DanfeRtc extends Danfe
     /**
      * Uma linha da coluna de tributo: cada célula é uma caixa com o rótulo à esquerda,
      * o valor à direita e pontilhado no intervalo, como no modelo da NT.
+     * Com dois valores, as metades têm a mesma largura para o "/" e os números
+     * alinharem entre as linhas (ICMS/CBS e IBS UF/IBS MUN).
      *
      * @param float $x
      * @param float $y
@@ -869,35 +931,47 @@ class DanfeRtc extends Danfe
             $this->desenhaCelulaTributo($x, $y, $w, $h, $celulas[0][0], $celulas[0][1], $aFont);
             return;
         }
-        $sep = 4.5;
-        $this->pdf->setFont($aFont['font'], isset($aFont['style']) ? $aFont['style'] : '', $aFont['size']);
-        $larguras = [];
-        $soma = 0.0;
-        foreach ($celulas as $celula) {
-            $largura = $this->pdf->getStringWidth($celula[0] . $celula[1]) + 1.6;
-            $larguras[] = $largura;
-            $soma += $largura;
-        }
-        $disponivel = $w - $sep * ($n - 1);
-        if ($soma > $disponivel && $soma > 0) {
-            $fator = $disponivel / $soma;
-            foreach ($larguras as $i => $largura) {
-                $larguras[$i] = $largura * $fator;
-            }
-            $extra = 0.0;
-        } else {
-            $extra = ($disponivel - $soma) / $n;
-        }
+        $sep = 1.0;
+        $largura = ($w - $sep * ($n - 1)) / $n;
+        $style = isset($aFont['style']) ? $aFont['style'] : '';
+        $size = isset($aFont['size']) ? $aFont['size'] : 5;
         $cursor = $x;
         foreach ($celulas as $i => $celula) {
-            $largura = $larguras[$i] + $extra;
             $this->desenhaCelulaTributo($cursor, $y, $largura, $h, $celula[0], $celula[1], $aFont);
             $cursor += $largura;
             if ($i < $n - 1) {
-                $this->pdf->textBox($cursor, $y, $sep, $h, '/', $aFont, 'T', 'C', 0, '', false);
+                // text() na mesma baseline das células — textBox com sep estreito
+                // perde a barra por causa do respiro do DanfeRtcPdf.
+                $this->pdf->setFont($aFont['font'], $style, $size);
+                $wBarra = $this->pdf->getStringWidth('/');
+                $this->pdf->text($cursor + (($sep - $wBarra) / 2), $y + $this->pdf->fontSize, '/');
                 $cursor += $sep;
             }
         }
+    }
+
+    /**
+     * @param \DOMNode|null $node
+     * @param string $tag
+     * @return string
+     */
+    protected function textoNumeroOuZero($node, $tag)
+    {
+        $valor = $this->textoNumero($node, $tag);
+
+        return $valor === '' ? '0,00' : $valor;
+    }
+
+    /**
+     * @param \DOMNode|null $node
+     * @param string $tag
+     * @return string
+     */
+    protected function textoPercentualOuZero($node, $tag)
+    {
+        $valor = $this->textoPercentual($node, $tag);
+
+        return $valor === '' ? '0,00%' : $valor;
     }
 
     /**
@@ -918,20 +992,30 @@ class DanfeRtc extends Danfe
      */
     protected function desenhaCelulaTributo($x, $y, $w, $h, $rotulo, $valor, array $aFont)
     {
-        $this->pdf->setFont($aFont['font'], isset($aFont['style']) ? $aFont['style'] : '', $aFont['size']);
-        $wRotulo = $this->pdf->getStringWidth($rotulo);
-        $wValor = $this->pdf->getStringWidth($valor);
-        // Mesma folga do textBox (respiro + alinhamento), para o número fechar
-        // junto dos demais valores alinhados à direita.
-        $esq = DanfeRtcPdf::RESPIRO_X + 0.5;
-        $dir = DanfeRtcPdf::RESPIRO_X + 0.5;
+        $style = isset($aFont['style']) ? $aFont['style'] : '';
+        $size = isset($aFont['size']) ? (float) $aFont['size'] : 5;
+        $esq = DanfeRtcPdf::RESPIRO_X + 0.3;
+        $dir = DanfeRtcPdf::RESPIRO_X + 0.3;
+        $folga = 0.3;
+        $util = $w - $esq - $dir;
+        // Reduz a fonte até rótulo e valor caberem sem sobrepor.
+        do {
+            $this->pdf->setFont($aFont['font'], $style, $size);
+            $wRotulo = $this->pdf->getStringWidth($rotulo);
+            $wValor = $this->pdf->getStringWidth($valor);
+            $cabe = ($wRotulo + $wValor + $folga) <= $util;
+            if ($cabe || $size <= 4) {
+                break;
+            }
+            $size -= 0.5;
+        } while (true);
+
         $xRotulo = $x + $esq;
         $xValor = $x + $w - $dir - $wValor;
         $baseline = $y + $this->pdf->fontSize;
         $this->pdf->text($xRotulo, $baseline, $rotulo);
         $this->pdf->text($xValor, $baseline, $valor);
 
-        $folga = 0.4;
         $inicio = $xRotulo + $wRotulo + $folga;
         $fim = $xValor - $folga;
         $pontos = '';
@@ -966,18 +1050,18 @@ class DanfeRtc extends Danfe
 
         $partes = [];
         if ($ncm !== '') {
-            $partes[] = '[NCM ' . $ncm . ']';
+            $partes[] = 'NCM ' . $ncm . '';
         }
 
         if ($cst !== '') {
-            $partes[] = '[CST ' . $cst . ']';
+            $partes[] = 'CST ' . $cst . '';
         }
 
         if ($classe !== '') {
-            $partes[] = '[cClassTrib ' . $classe . ']';
+            $partes[] = 'cClassTrib ' . $classe . '';
         }
 
-        return implode(' ', $partes);
+        return implode(' | ', $partes);
     }
 
     /**

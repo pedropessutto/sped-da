@@ -1536,6 +1536,97 @@ class Danfe extends DaCommon
      *
      * @return number Posição vertical final
      */
+    /**
+     * Aplica fundo de destaque: cinza (235,236,238), azul (188,224,246) ou nenhum.
+     *
+     * @param string $fundo cinza|azul|
+     * @return bool
+     */
+    protected function aplicarFundoCampo($fundo)
+    {
+        if ($fundo === 'azul') {
+            $this->pdf->setFillColor(188, 224, 246);
+            return true;
+        }
+        if ($fundo === 'cinza') {
+            $this->pdf->setFillColor(235, 236, 238);
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Desenha o rótulo do quadro. O chamador define o fundo (cinza, azul ou vazio).
+     *
+     * @param float $x
+     * @param float $y
+     * @param float $w
+     * @param float $h
+     * @param string $titulo
+     * @param array $aFont
+     * @param string $fundo cinza|azul|
+     * @return void
+     */
+    protected function textBoxTituloCampo($x, $y, $w, $h, $titulo, array $aFont, $fundo = '')
+    {
+        $comFundo = $this->aplicarFundoCampo($fundo);
+        $this->pdf->textBox($x, $y, $w, $h, $titulo, $aFont, 'T', 'L', 1, '', true, 0, 0, $comFundo);
+        if ($comFundo) {
+            $this->pdf->setFillColor(255, 255, 255);
+        }
+    }
+
+    /**
+     * Só a borda do quadro. O chamador define o fundo.
+     *
+     * @param float $x
+     * @param float $y
+     * @param float $w
+     * @param float $h
+     * @param string $fundo cinza|azul|
+     * @return void
+     */
+    protected function textBoxBordaComFundo($x, $y, $w, $h, $fundo = '')
+    {
+        $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
+        $comFundo = $this->aplicarFundoCampo($fundo);
+        $this->pdf->textBox($x, $y, $w, $h, '', $aFont, 'T', 'L', 1, '', true, 0, 0, $comFundo);
+        if ($comFundo) {
+            $this->pdf->setFillColor(255, 255, 255);
+        }
+    }
+
+    /** @return string cinza|azul| */
+    protected function destaqueDataEmissao()
+    {
+        return '';
+    }
+
+    /** @return string cinza|azul| */
+    protected function destaqueDataSaida()
+    {
+        return '';
+    }
+
+    /** @return string cinza|azul| */
+    protected function destaqueHoraSaida()
+    {
+        return '';
+    }
+
+    /** @return string cinza|azul| */
+    protected function destaquePagamento()
+    {
+        return '';
+    }
+
+    /** @return string cinza|azul| */
+    protected function destaqueDuplicata()
+    {
+        return '';
+    }
+
     protected function destinatarioDANFE($x = 0, $y = 0)
     {
         //####################################################################################
@@ -1595,7 +1686,7 @@ class Danfe extends DaCommon
         $wx    = $w;
         $texto = 'DATA DA EMISSÃO';
         $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
-        $this->pdf->textBox($x, $y, $w, $h, $texto, $aFont, 'T', 'L', 1, '');
+        $this->textBoxTituloCampo($x, $y, $w, $h, $texto, $aFont, $this->destaqueDataEmissao());
         $dEmi = !empty($this->ide->getElementsByTagName("dEmi")->item(0)->nodeValue)
             ? $this->ide->getElementsByTagName("dEmi")->item(0)->nodeValue
             : '';
@@ -1655,10 +1746,11 @@ class Danfe extends DaCommon
         $w     = $wx;
         $texto = 'DATA DA SAÍDA/ENTRADA';
         $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
-        $this->pdf->textBox($x, $y, $w, $h, $texto, $aFont, 'T', 'L', 1, '');
+
         $dSaiEnt = !empty($this->ide->getElementsByTagName("dSaiEnt")->item(0)->nodeValue)
             ? $this->ide->getElementsByTagName("dSaiEnt")->item(0)->nodeValue
             : '';
+      
         if ($dSaiEnt == '') {
             $dSaiEnt  = !empty($this->ide->getElementsByTagName("dhSaiEnt")->item(0)->nodeValue)
                 ? $this->ide->getElementsByTagName("dhSaiEnt")->item(0)->nodeValue
@@ -1666,6 +1758,9 @@ class Danfe extends DaCommon
             $aDsaient = explode('T', $dSaiEnt);
             $dSaiEnt  = $aDsaient[0];
         }
+
+        $this->textBoxTituloCampo($x, $y, $w, $h, $texto, $aFont, $dSaiEnt === '' ? '' : $this->destaqueDataSaida());
+
         $texto = $this->ymdTodmy($dSaiEnt);
         $aFont = ['font' => $this->fontePadrao, 'size' => 10, 'style' => 'B'];
         $this->pdf->textBox($x, $y, $w, $h, $texto, $aFont, 'B', 'C', 0, '');
@@ -1720,10 +1815,11 @@ class Danfe extends DaCommon
         $w     = $wx;
         $texto = 'HORA DA SAÍDA/ENTRADA';
         $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
-        $this->pdf->textBox($x, $y, $w, $h, $texto, $aFont, 'T', 'L', 1, '');
+
         $hSaiEnt = !empty($this->ide->getElementsByTagName("hSaiEnt")->item(0)->nodeValue)
             ? $this->ide->getElementsByTagName("hSaiEnt")->item(0)->nodeValue
             : '';
+
         if ($hSaiEnt == '') {
             $dhSaiEnt   = !empty($this->ide->getElementsByTagName("dhSaiEnt")->item(0)->nodeValue)
                 ? $this->ide->getElementsByTagName("dhSaiEnt")->item(0)->nodeValue
@@ -1733,6 +1829,9 @@ class Danfe extends DaCommon
                 $hSaiEnt = $tsDhSaiEnt->format('H:i:s');
             }
         }
+
+        $this->textBoxTituloCampo($x, $y, $w, $h, $texto, $aFont, $hSaiEnt === '' ? '' : $this->destaqueHoraSaida());
+
         $texto = $hSaiEnt;
         $aFont = ['font' => $this->fontePadrao, 'size' => 10, 'style' => 'B'];
         $this->pdf->textBox($x, $y, $w, $h, $texto, $aFont, 'B', 'C', 0, '');
@@ -2195,7 +2294,7 @@ class Danfe extends DaCommon
                     $h = 8;
                 
                     $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
-                    $this->pdf->textBox($x, $y, $w, $h, '', $aFont, 'T', 'L', 1, '');
+                    $this->textBoxBordaComFundo($x, $y, $w, $h, $this->destaqueDuplicata());
                 
                     $aFont = ['font' => $this->fontePadrao, 'size' => 7, 'style' => 'B'];
                     $this->pdf->textBox(
@@ -2243,12 +2342,13 @@ class Danfe extends DaCommon
                 $texto = '';
                 if ($nDup != '0' && $nDup != '') {
                     $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
-                    $this->pdf->textBox($x, $y, $w, $h, 'Num.', $aFont, 'T', 'L', 1, '');
+                    $this->textBoxTituloCampo($x, $y, $w, $h, 'Num.', $aFont, $this->destaqueDuplicata());
                     $aFont = ['font' => $this->fontePadrao, 'size' => 7, 'style' => 'B'];
                     $this->pdf->textBox($x, $y, $w, $h, $nDup, $aFont, 'T', 'R', 0, '');
                 } else {
                     $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
-                    $this->pdf->textBox($x, $y, $w, $h, ($dupcont + 1) . "", $aFont, 'T', 'L', 1, '');
+                    $this->textBoxBordaComFundo($x, $y, $w, $h, $this->destaqueDuplicata());
+                    $this->pdf->textBox($x, $y, $w, $h, ($dupcont + 1) . "", $aFont, 'T', 'L', 0, '');
                 }
                 $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
                 $this->pdf->textBox($x, $y, $w, $h, 'Venc.', $aFont, 'C', 'L', 0, '');
@@ -2386,12 +2486,20 @@ class Danfe extends DaCommon
                         continue;
                     }
                     $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
-                    $this->pdf->textBox($x, $y, $w+5, $h, 'Forma', $aFont, 'T', 'L', 1, '');
+                    $this->textBoxTituloCampo($x, $y, $w + 5, $h, 'Forma', $aFont, $this->destaquePagamento());
                     $aFont = ['font' => $this->fontePadrao, 'size' => 7, 'style' => 'B'];
                     $this->pdf->textBox($x+5, $y, $w, $h, $formaPagamento[$fPag], $aFont, 'T', 'R', 0, '');
                 } else {
                     $aFont = ['font' => $this->fontePadrao, 'size' => 7, 'style' => ''];
-                    $this->pdf->textBox($x, $y, $w, $h, "Forma " . $fPag . " não encontrado", $aFont, 'T', 'L', 1, '');
+                    $this->textBoxTituloCampo(
+                        $x,
+                        $y,
+                        $w,
+                        $h,
+                        "Forma " . $fPag . " não encontrado",
+                        $aFont,
+                        $this->destaquePagamento()
+                    );
                 }
                 $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
                 $this->pdf->textBox($x, $y, $w, $h, 'Valor', $aFont, 'B', 'L', 0, '');
