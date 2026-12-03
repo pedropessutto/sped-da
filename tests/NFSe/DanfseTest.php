@@ -609,6 +609,26 @@ class DanfseTest extends TestCase
         );
     }
 
+    public function testQuebraInformacoesComplementaresNoPontoEVirgula(): void
+    {
+        $xml = str_replace(
+            '<xInfComp>Contrato mensal CAMU-3127</xInfComp>',
+            '<xInfComp>Primeira linha;Segunda linha;Terceira linha</xInfComp>',
+            file_get_contents(TEST_FIXTURES . 'xml/nfse-v2.xml')
+        );
+
+        $pdf = (new Danfse($xml))->render();
+        $operators = $this->decompressedPdfOperators($pdf);
+        $primeira = $this->firstTextPosition($operators, 'Inf. Cont.: Primeira linha');
+        $segunda = $this->firstTextPosition($operators, 'Segunda linha');
+
+        $this->assertNotNull($primeira);
+        $this->assertNotNull($segunda);
+        $this->assertGreaterThan($primeira[1], $segunda[1]);
+        $this->assertNotFalse(strpos($operators, '(Terceira linha'));
+        $this->assertStringNotContainsString('Primeira linha;Segunda linha;Terceira linha', $this->textFromPdf($pdf));
+    }
+
     public function testLeXOutInfDaNfseNosLeiautes100E101(): void
     {
         $leiaute100 = $this->textFromPdf(

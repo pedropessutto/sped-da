@@ -1039,7 +1039,7 @@ class Danfse extends DaCommon
         $evento = $this->childNode('atvEvento', $serv);
         $imovel = $this->childNode('imovel', $this->childNode('IBSCBS', $this->infDPS));
         $parts = [];
-        $this->appendInfo($parts, 'Inf. Cont.: ', $this->value('xInfComp', $info));
+        $this->appendInfo($parts, 'Inf. complementares: ', $this->quebrarLinhas($this->value('xInfComp', $info)));
         $this->appendInfo($parts, 'NFS-e Subst.: ', $this->value('chSubstda', $this->childNode('subst', $this->infDPS)));
         $this->appendInfo($parts, 'Doc. Ref.: ', $this->value('docRef', $info));
         $this->appendInfo($parts, 'Cod. Obra: ', $this->value('cObra', $obra));
@@ -1064,7 +1064,7 @@ class Danfse extends DaCommon
         if (mb_strlen($prefix, 'UTF-8') > $limit) {
             $prefix = mb_substr($prefix, 0, max(0, $limit - 3), 'UTF-8') . '...';
         }
-        return $prefix . ' | ' . $tax;
+        return $prefix . "\n" . $tax;
     }
 
     private function appendInfo(array &$parts, $prefix, $value)
@@ -1072,6 +1072,14 @@ class Danfse extends DaCommon
         if ($value !== '') {
             $parts[] = $prefix . $value;
         }
+    }
+
+    /**
+     * Mesma convenção da DANFE para infCpl: ';' em xInfComp vira quebra de linha.
+     */
+    private function quebrarLinhas($text)
+    {
+        return str_replace(';', "\n", $text);
     }
 
     private function totaisAproximados()
