@@ -163,6 +163,28 @@ class DanfeRtcTest extends TestCase
         $this->assertSame('1,2345', $danfe->unitario(0));
     }
 
+    /**
+     * A unidade tributável fica abaixo da comercial quando o valor unitário difere
+     * e a opção não está oculta. Valor igual, ou a opção oculta, não desenha a linha.
+     */
+    public function testUnidadeTributavelAbaixoDaComercialQuandoHabilitada()
+    {
+        $xml = file_get_contents($this->fixture('nfe_rtc_minimo.xml'));
+        $xml = preg_replace('#<qTrib>[^<]+</qTrib>#', '<qTrib>12.5000</qTrib>', $xml, 1);
+        $xml = preg_replace('#<uTrib>[^<]+</uTrib>#', '<uTrib>KG</uTrib>', $xml, 1);
+        $xml = preg_replace('#<vUnTrib>[^<]+</vUnTrib>#', '<vUnTrib>1.6000000000</vUnTrib>', $xml, 1);
+
+        $danfe = $this->danfe('nfe_rtc_minimo.xml', $xml);
+        $faixa = $danfe->faixa(0);
+
+        $this->assertSame(['q' => '12,5', 'u' => 'KG'], $faixa['unidadeTrib']);
+        $this->assertGreaterThanOrEqual(4 * $faixa['lh'], $faixa['hMiolo']);
+        $this->assertNull($this->danfe('nfe_rtc_minimo.xml')->faixa(0)['unidadeTrib']);
+
+        $danfe->setOcultarUnidadeTributavel(true);
+        $this->assertNull($danfe->faixa(0)['unidadeTrib']);
+    }
+
     public function testCodigoDoProdutoNaDescricao()
     {
         $pdf = (new DanfeRtc(file_get_contents($this->fixture('nfe_rtc_itens.xml'))))->render();

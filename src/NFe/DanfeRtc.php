@@ -469,6 +469,7 @@ class DanfeRtc extends Danfe
         $hMiolo = $medida['hMiolo'];
         $prod = $det->getElementsByTagName('prod')->item(0);
         $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
+        $aFontValor = ['font' => $this->fontePadrao, 'size' => 6, 'style' => 'B'];
 
         $cursor = $x;
         foreach ($cols as $i => $largura) {
@@ -478,7 +479,7 @@ class DanfeRtc extends Danfe
             $cursor += $largura;
         }
 
-        $this->pdf->textBox($x, $y, $cols[0], $medida['hNome'], $medida['nome'], $aFont, 'T', 'L', 0, '', false);
+        $this->pdf->textBox($x, $y, $cols[0], $medida['hNome'], $medida['nome'], $aFontValor, 'T', 'L', 0, '', false);
         if ($medida['info'] !== '') {
             // false: quebra em linhas mantendo a fonte; o padrão (true) encolhe a fonte até caber numa linha.
             $this->pdf->textBox(
@@ -511,13 +512,44 @@ class DanfeRtc extends Danfe
             $cols[2],
             $lh,
             $this->textoQuantidade($prod, 'qCom'),
-            $aFont,
+            $aFontValor,
             'T',
             'C',
             0,
             ''
         );
-        $this->pdf->textBox($xQtd, $y + $lh, $cols[2], $lh, $un, $aFont, 'T', 'C', 0, '');
+        $this->pdf->textBox($xQtd, $y + $lh, $cols[2], $lh, $un, $aFontValor, 'T', 'C', 0, '');
+        if (!empty($medida['unidadeTrib'])) {
+            $yTrib = $y + (2 * $lh);
+            $this->linhaPontilhada($xQtd + 0.4, $yTrib - 0.4, max(1, $cols[2] - 0.8));
+            $aFontTrib = ['font' => $this->fontePadrao, 'size' => 5, 'style' => ''];
+            $this->pdf->setTextColor(30, 30, 30);
+            $this->pdf->textBox(
+                $xQtd,
+                $yTrib,
+                $cols[2],
+                $lh,
+                $medida['unidadeTrib']['q'],
+                $aFontTrib,
+                'T',
+                'C',
+                0,
+                ''
+            );
+            $this->pdf->textBox(
+                $xQtd,
+                $yTrib + ($lh / 1.5),
+                $cols[2],
+                $lh,
+                $medida['unidadeTrib']['u'],
+                $aFontTrib,
+                'T',
+                'C',
+                0,
+                ''
+            );
+            $this->pdf->setTextColor(0, 0, 0);
+        }
 
         $xUnit = $xQtd + $cols[2];
         $this->pdf->textBox(
@@ -526,14 +558,14 @@ class DanfeRtc extends Danfe
             $cols[3],
             $lh,
             $this->textoCasas($prod, 'vUnCom'),
-            $aFont,
+            $aFontValor,
             'T',
             'C',
             0,
             ''
         );
         $xTotal = $xUnit + $cols[3];
-        $this->pdf->textBox($xTotal, $y, $cols[4], $lh, $this->textoNumero($prod, 'vProd'), $aFont, 'T', 'C', 0, '');
+        $this->pdf->textBox($xTotal, $y, $cols[4], $lh, $this->textoNumero($prod, 'vProd'), $aFontValor, 'T', 'C', 0, '');
 
         $xBase = $xTotal + $cols[4];
         $xAliq = $xBase + $cols[5];
@@ -568,6 +600,7 @@ class DanfeRtc extends Danfe
         $cols = $this->colunasItem($this->larguraUtil(1));
         $wDesc = max(10, $cols[0] - 1);
         $aFont = ['font' => $this->fontePadrao, 'size' => 6, 'style' => ''];
+        $aFontValor = ['font' => $this->fontePadrao, 'size' => 6, 'style' => 'B'];
         $lh = 3.3;
         $prod = $det->getElementsByTagName('prod')->item(0);
         $nome = $prod ? $this->getTagValue($prod, 'xProd') : '';
@@ -584,7 +617,7 @@ class DanfeRtc extends Danfe
         $info = $this->textoDescricao($info);
         // O textBox sem $force avança uma linha por tamanho da fonte (fontSize, em mm): as alturas
         // saem da fonte usada, não de um valor fixo. A 1ª linha do nome ocupa a linha da grade ($lh).
-        $nNome = max(1, (int) $this->pdf->getNumLines($nome, $wDesc, $aFont));
+        $nNome = max(1, (int) $this->pdf->getNumLines($nome, $wDesc, $aFontValor));
         $hNome = $lh + ($nNome - 1) * $this->pdf->fontSize;
         $nInfo = $info === '' ? 0 : max(1, (int) $this->pdf->getNumLines($info, $wDesc, $aFont));
         $hInfo = $nInfo * $this->pdf->fontSize;
@@ -595,7 +628,10 @@ class DanfeRtc extends Danfe
         // Só as linhas que existem no XML: item sem tributo fica com a altura da descrição.
         $hTax = max(2, count($tributos['bases']), count($tributos['aliquotas']), count($tributos['valores'])) * $lh;
         $hIdent = count($ident) * $lh;
-        $hMiolo = max($hTexto + $hNcm, $hTax, $hIdent);
+        $unidadeTrib = $this->unidadeTributavel($prod);
+        // Quantidade e unidade comerciais ocupam duas linhas; a tributável, mais duas.
+        $hQtd = $unidadeTrib === null ? 2 * $lh : 4 * $lh;
+        $hMiolo = max($hTexto + $hNcm, $hTax, $hIdent, $hQtd);
 
         return [
             'h' => round($hMiolo + 1.2, 2),
@@ -608,7 +644,62 @@ class DanfeRtc extends Danfe
             'ident' => $ident,
             'rodape' => $this->rodapeItem($det),
             'tributos' => $tributos,
+            'unidadeTrib' => $unidadeTrib,
         ];
+    }
+
+    /**
+     * Unidade tributável abaixo da comercial, na mesma regra da Danfe: a opção
+     * não está oculta e o valor unitário tributável difere do comercial.
+     *
+     * @param \DOMElement|null $prod
+     * @return array{q: string, u: string}|null
+     */
+    protected function unidadeTributavel($prod)
+    {
+        if ($this->ocultarUnidadeTributavel || empty($prod)) {
+            return null;
+        }
+        $uTrib = $this->getTagValue($prod, 'uTrib');
+        $qTrib = $this->getTagValue($prod, 'qTrib');
+        $vUnCom = $this->getTagValue($prod, 'vUnCom');
+        $vUnTrib = $this->getTagValue($prod, 'vUnTrib');
+        if ($uTrib === '' || $qTrib === '' || $vUnCom === '' || $vUnTrib === '') {
+            return null;
+        }
+        $com = number_format((float) $vUnCom, 2, ',', '');
+        $trib = number_format((float) $vUnTrib, 2, ',', '');
+        if ($com === $trib) {
+            return null;
+        }
+
+        return [
+            'q' => $this->textoQuantidade($prod, 'qTrib'),
+            'u' => $uTrib,
+        ];
+    }
+
+    /**
+     * Traços curtos na largura da coluna de quantidade, entre a unidade comercial e a tributável.
+     *
+     * @param float $x
+     * @param float $y
+     * @param float $w
+     * @return void
+     */
+    protected function linhaPontilhada($x, $y, $w)
+    {
+        $largura = $this->pdf->lineWidth;
+        $this->pdf->setDrawColor(110);
+        $this->pdf->setLineWidth(0.15);
+        $traco = 0.55;
+        $vazio = 0.4;
+        $fim = $x + $w;
+        for ($cursor = $x; $cursor + $traco <= $fim; $cursor += $traco + $vazio) {
+            $this->pdf->line($cursor, $y, $cursor + $traco, $y);
+        }
+        $this->pdf->setDrawColor(0);
+        $this->pdf->setLineWidth($largura);
     }
 
     /**
@@ -931,7 +1022,7 @@ class DanfeRtc extends Danfe
             $this->desenhaCelulaTributo($x, $y, $w, $h, $celulas[0][0], $celulas[0][1], $aFont);
             return;
         }
-        $sep = 1.0;
+        $sep = 0.1;
         $largura = ($w - $sep * ($n - 1)) / $n;
         $style = isset($aFont['style']) ? $aFont['style'] : '';
         $size = isset($aFont['size']) ? $aFont['size'] : 5;
@@ -943,8 +1034,8 @@ class DanfeRtc extends Danfe
                 // text() na mesma baseline das células — textBox com sep estreito
                 // perde a barra por causa do respiro do DanfeRtcPdf.
                 $this->pdf->setFont($aFont['font'], $style, $size);
-                $wBarra = $this->pdf->getStringWidth('/');
-                $this->pdf->text($cursor + (($sep - $wBarra) / 2), $y + $this->pdf->fontSize, '/');
+                $wBarra = $this->pdf->getStringWidth('|');
+                $this->pdf->text($cursor + (($sep - $wBarra) / 2), $y + $this->pdf->fontSize, '|');
                 $cursor += $sep;
             }
         }
